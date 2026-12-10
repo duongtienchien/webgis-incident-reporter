@@ -1,0 +1,12 @@
+.choropleth-action { padding: 8px 12px; }
+#btnChoropleth { background: #198754; color: white; }
+#btnChoropleth:hover { background: #146c43; }
+#btnChoropleth.choropleth-active { background: #dc3545; }
+#choropleth-status:not(:empty) { margin-top: 6px; }
+.choropleth-legend { background: white; padding: 12px 15px; border-radius: 8px; box-shadow: 0 2px 12px #0003; color: #333; font-size: 13px; }
+.choropleth-legend h4 { margin: 0 0 8px; font-size: 13px; }
+.choropleth-legend-item { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
+.choropleth-legend-item span { width: 21px; height: 16px; border: 1px solid #bbb; border-radius: 3px; }
+.ward-info { min-width: 160px; line-height: 1.7; font-size: 13px; }
+.ward-info h3 { margin: 0 0 6px; color: #b91c1c; font-size: 15px; }
+.choropleth-no-pick, .choropleth-no-pick * { pointer-events: none !important; }

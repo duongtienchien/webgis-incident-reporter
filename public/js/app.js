@@ -30,6 +30,7 @@ import {
   stopActiveDrawer,
 } from './tool-draw.js';
 import { showToast } from './utils.js';
+import { initChoropleth, refreshChoropleth, isChoroplethVisible } from './tool-choropleth.js';
 
 function switchTab(tabName) {
   state.activeTab = tabName;
@@ -57,6 +58,7 @@ async function reloadReports({ syncActiveAnalysis = true } = {}) {
     const dimmed = Boolean(state.activeAnalysis);
     renderReportsLayer(geojson, { dimmed });
     renderFilteredReportList(geojson);
+    await refreshChoropleth();
 
     if (syncActiveAnalysis) {
       if (state.activeAnalysis === 'radius') await refreshRadiusIfActive();
@@ -120,6 +122,7 @@ async function bootstrap() {
   const { map } = initMap();
   setupModeBanner();
   setupSidebarMobileToggle();
+  initChoropleth({ isReportModalOpen });
 
   // Điều hướng các tab công cụ ở sidebar
   document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -197,6 +200,7 @@ async function bootstrap() {
 
     // Ở trạng thái mặc định (idle): click bản đồ mở Form báo cáo sự cố tại điểm đó
     // (thay thế hoàn toàn prompt() ở bản demo ban đầu)
+    if (isChoroplethVisible()) return;
     openReportModal({ lat, lng });
   });
 
