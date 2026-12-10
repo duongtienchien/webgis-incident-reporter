@@ -1,90 +1,297 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8">
-  <title>Demo WebGIS Báo Cáo Sự Cố</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebGIS Báo Cáo Sự Cố – Hà Nội</title>
+
+  <!-- Leaflet 1.9.4 -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <style>
-    body { margin: 0; padding: 0; font-family: sans-serif; }
-    #map { height: 90vh; width: 100%; }
-    .bar { padding: 12px; background: #333; color: white; display: flex; gap: 10px; align-items: center; }
-    button { padding: 8px 16px; cursor: pointer; border-radius: 4px; border: none; background: #007bff; color: white; }
-  </style>
+
+  <!-- Leaflet.draw 1.0.4 (Vẽ vùng tự do) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+
+  <!-- Stylesheet ứng dụng -->
+  <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <div class="bar">
-    <button onclick="loadAll()">Hiển thị tất cả mốc</button>
-    <span>💡 Click vào vị trí bất kỳ trên bản đồ để thêm sự cố mới.</span>
+  <div class="app-shell">
+    <!-- ==================== SIDEBAR CÔNG CỤ & BỘ LỌC ==================== -->
+    <aside id="sidebar" class="sidebar" aria-label="Bảng điều khiển WebGIS">
+      <header class="sidebar-header">
+        <div class="brand-row">
+          <h1 class="brand-title">📍 WebGIS Sự Cố Hà Nội</h1>
+          <span id="header-count-pill" class="count-pill">0 sự cố</span>
+        </div>
+        <p class="brand-sub">Tương tác bản đồ &amp; Công cụ phân tích không gian</p>
+      </header>
+
+      <div class="primary-action-bar">
+        <button id="btn-new-report" type="button" class="btn btn-primary btn-full">
+          + Báo cáo sự cố mới
+        </button>
+        <button id="btn-refresh-all" type="button" class="btn btn-secondary" title="Tải lại dữ liệu">
+          ↻
+        </button>
+      </div>
+
+      <!-- Thanh chuyển 4 chức năng chính -->
+      <nav class="tabs-nav" role="tablist" aria-label="Công cụ phân tích">
+        <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="filter">
+          <span class="tab-icon" aria-hidden="true">🎛️</span>
+          <span>Bộ lọc</span>
+          <span class="tab-dot" aria-hidden="true"></span>
+        </button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="radius">
+          <span class="tab-icon" aria-hidden="true">🎯</span>
+          <span>Bán kính</span>
+          <span class="tab-dot" aria-hidden="true"></span>
+        </button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="nearest">
+          <span class="tab-icon" aria-hidden="true">🧭</span>
+          <span>Gần tôi</span>
+          <span class="tab-dot" aria-hidden="true"></span>
+        </button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="draw">
+          <span class="tab-icon" aria-hidden="true">⬠</span>
+          <span>Vẽ vùng</span>
+          <span class="tab-dot" aria-hidden="true"></span>
+        </button>
+      </nav>
+
+      <div class="sidebar-body">
+        <!-- ========== TAB 1: BỘ LỌC THEO LOẠI & THỜI GIAN ========== -->
+        <section class="tab-panel active" data-panel="filter" aria-label="Bộ lọc sự cố">
+          <div class="section-card">
+            <div class="section-title-row">
+              <h2 class="section-title">Loại sự cố</h2>
+              <button id="btn-clear-cat-selection" type="button" class="link-btn">Tất cả loại</button>
+            </div>
+            <div id="filter-category-grid" class="category-grid"></div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-title-row">
+              <h2 class="section-title">Khoảng thời gian</h2>
+            </div>
+            <div class="preset-row" role="group" aria-label="Chọn nhanh thời gian">
+              <button type="button" class="preset-btn active" data-preset="all">Tất cả</button>
+              <button type="button" class="preset-btn" data-preset="7">7 ngày</button>
+              <button type="button" class="preset-btn" data-preset="30">30 ngày</button>
+              <button type="button" class="preset-btn" data-preset="60">60 ngày</button>
+            </div>
+            <div class="date-grid">
+              <label class="field-group">
+                <span class="field-label">Từ ngày</span>
+                <input id="filter-from-date" type="date" class="input-control" />
+              </label>
+              <label class="field-group">
+                <span class="field-label">Đến ngày</span>
+                <input id="filter-to-date" type="date" class="input-control" />
+              </label>
+            </div>
+            <div class="filter-footer">
+              <span id="filter-active-summary" class="active-filter-summary">Đang hiển thị tất cả sự cố</span>
+              <button id="btn-reset-filters" type="button" class="btn btn-secondary btn-sm">Đặt lại</button>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-title-row">
+              <h2 id="filtered-list-title" class="section-title">Danh sách sự cố (0)</h2>
+            </div>
+            <p class="helper-text" style="margin-bottom:8px;">
+              💡 Click bất kỳ điểm nào trên bản đồ để mở form báo cáo sự cố mới, hoặc click vào mục bên dưới để định vị.
+            </p>
+            <div id="filtered-report-list" class="result-list"></div>
+          </div>
+        </section>
+
+        <!-- ========== TAB 2: CÔNG CỤ BÁN KÍNH (1km / 2km / 5km) ========== -->
+        <section class="tab-panel" data-panel="radius" aria-label="Công cụ bán kính">
+          <div class="section-card">
+            <div class="section-title-row">
+              <h2 class="section-title">Chọn bán kính quét</h2>
+            </div>
+            <div class="segmented" role="group" aria-label="Bán kính">
+              <button type="button" class="seg-btn radius-option-btn" data-radius="1000">1 km</button>
+              <button type="button" class="seg-btn radius-option-btn active" data-radius="2000">2 km</button>
+              <button type="button" class="seg-btn radius-option-btn" data-radius="5000">5 km</button>
+            </div>
+
+            <div class="btn-row" style="margin-top:10px;">
+              <button id="btn-radius-pick" type="button" class="btn btn-primary btn-sm">
+                Chọn tâm trên bản đồ
+              </button>
+              <button id="btn-radius-gps" type="button" class="btn btn-outline btn-sm">
+                Vị trí hiện tại
+              </button>
+            </div>
+            <button id="btn-radius-clear" type="button" class="btn btn-danger-soft btn-sm btn-full" style="margin-top:8px;" disabled>
+              Xoá vòng tròn bán kính
+            </button>
+          </div>
+
+          <div class="section-card">
+            <div class="section-title-row">
+              <h2 class="section-title">Kết quả trong bán kính</h2>
+            </div>
+            <div id="radius-results"></div>
+          </div>
+        </section>
+
+        <!-- ========== TAB 3: SỰ CỐ GẦN TÔI (GEOLOCATION + NEAREST) ========== -->
+        <section class="tab-panel" data-panel="nearest" aria-label="Sự cố gần tôi">
+          <div class="section-card">
+            <div class="section-title-row">
+              <h2 class="section-title">Số sự cố gần nhất (k)</h2>
+            </div>
+            <div class="segmented" role="group" aria-label="Số lượng sự cố gần nhất">
+              <button type="button" class="seg-btn nearest-k-btn" data-k="3">Top 3</button>
+              <button type="button" class="seg-btn nearest-k-btn active" data-k="5">Top 5</button>
+              <button type="button" class="seg-btn nearest-k-btn" data-k="10">Top 10</button>
+            </div>
+
+            <button id="btn-nearest-gps" type="button" class="btn btn-primary btn-full" style="margin-top:10px;">
+              Sự cố gần tôi (GPS)
+            </button>
+
+            <div class="btn-row" style="margin-top:8px;">
+              <button id="btn-nearest-pick" type="button" class="btn btn-outline btn-sm">
+                Chọn trên bản đồ
+              </button>
+              <button id="btn-nearest-demo" type="button" class="btn btn-secondary btn-sm">
+                Demo từ Hồ Gươm
+              </button>
+            </div>
+
+            <button id="btn-nearest-clear" type="button" class="btn btn-danger-soft btn-sm btn-full" style="margin-top:8px;" disabled>
+              Xoá kết quả gần tôi
+            </button>
+          </div>
+
+          <div class="section-card">
+            <div class="section-title-row">
+              <h2 class="section-title">Kết quả gần nhất (KNN)</h2>
+            </div>
+            <div id="nearest-results"></div>
+          </div>
+        </section>
+
+        <!-- ========== TAB 4: VẼ VÙNG TỰ DO (LEAFLET.DRAW + WITHIN) ========== -->
+        <section class="tab-panel" data-panel="draw" aria-label="Vẽ vùng tự do">
+          <div class="section-card">
+            <div class="section-title-row">
+              <h2 class="section-title">Khoanh vùng phân tích</h2>
+            </div>
+            <p class="helper-text" style="margin-bottom:10px;">
+              Vẽ một đa giác tự do trên bản đồ bằng <strong>Leaflet.draw</strong> để lọc các sự cố bên trong vùng bằng truy vấn <code>ST_Intersects</code> của PostGIS.
+            </p>
+            <div class="btn-row">
+              <button id="btn-draw-polygon" type="button" class="btn btn-primary btn-sm">
+                ⬠ Vẽ đa giác
+              </button>
+              <button id="btn-draw-rectangle" type="button" class="btn btn-outline btn-sm">
+                ▭ Vẽ hình chữ nhật
+              </button>
+            </div>
+            <button id="btn-draw-clear" type="button" class="btn btn-danger-soft btn-sm btn-full" style="margin-top:8px;" disabled>
+              Xoá vùng vẽ
+            </button>
+          </div>
+
+          <div class="section-card">
+            <div class="section-title-row">
+              <h2 class="section-title">Sự cố bên trong vùng</h2>
+            </div>
+            <div id="draw-results"></div>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- ==================== KHU VỰC BẢN ĐỒ ==================== -->
+    <main class="map-stage">
+      <button id="mobile-sidebar-toggle" type="button" class="mobile-toggle-btn">
+        ☰ Công cụ
+      </button>
+
+      <!-- Banner hướng dẫn tương tác bản đồ -->
+      <div id="mode-banner" class="mode-banner" role="status" aria-live="polite">
+        <span id="mode-banner-text"></span>
+        <button id="mode-banner-cancel" type="button" class="mode-banner-cancel">Huỷ (Esc)</button>
+      </div>
+
+      <div id="map"></div>
+      <div id="map-coords" class="map-coords">Lat: 21.02850 · Lng: 105.85420</div>
+
+      <!-- ==================== FORM NHẬP SỰ CỐ (THAY CHO prompt()) ==================== -->
+      <section id="report-modal" class="report-modal" role="dialog" aria-labelledby="report-modal-heading">
+        <div class="modal-header">
+          <h2 id="report-modal-heading" class="modal-title">📝 Báo cáo sự cố mới</h2>
+          <button id="report-modal-close" type="button" class="modal-close" aria-label="Đóng">×</button>
+        </div>
+
+        <form id="report-form" class="modal-body" novalidate>
+          <div class="location-box">
+            <div class="location-box-top">
+              <strong>Vị trí đã chọn</strong>
+              <button id="report-use-gps-btn" type="button" class="btn btn-outline btn-sm" style="padding:3px 8px;font-size:11.5px;">
+                Dùng GPS
+              </button>
+            </div>
+            <div id="report-coords-text" class="location-coords">Chưa chọn vị trí</div>
+            <div id="report-ward-label" class="ward-badge"></div>
+            <p class="helper-text" style="margin-top:4px;font-size:11.5px;">
+              Có thể click điểm khác hoặc kéo ghim đỏ trên bản đồ để điều chỉnh vị trí.
+            </p>
+          </div>
+
+          <div class="field-group">
+            <label for="report-title" class="field-label">Tiêu đề sự cố <span style="color:#dc2626">*</span></label>
+            <input
+              id="report-title"
+              name="title"
+              type="text"
+              class="input-control"
+              maxlength="200"
+              required
+              placeholder="Ví dụ: Ngập sâu 30cm đoạn ngã tư Thái Hà"
+            />
+            <div id="report-title-count" class="char-counter">0/200</div>
+          </div>
+
+          <div class="field-group">
+            <label for="report-category" class="field-label">Loại sự cố <span style="color:#dc2626">*</span></label>
+            <select id="report-category" name="category" class="input-control" required></select>
+          </div>
+
+          <div class="field-group">
+            <label for="report-description" class="field-label">Mô tả chi tiết</label>
+            <textarea
+              id="report-description"
+              name="description"
+              class="input-control"
+              placeholder="Mô tả mức độ ảnh hưởng, tình trạng giao thông, lưu ý cho người đi đường..."
+            ></textarea>
+          </div>
+
+          <div id="report-form-error" class="form-error" role="alert"></div>
+
+          <div class="modal-actions">
+            <button id="report-cancel-btn" type="button" class="btn btn-secondary">Huỷ</button>
+            <button id="report-submit-btn" type="submit" class="btn btn-primary">Gửi báo cáo</button>
+          </div>
+        </form>
+      </section>
+    </main>
   </div>
-  <div id="map"></div>
 
-  <script>
-    const map = L.map('map').setView([21.0285, 105.8542], 13); // Tọa độ Hà Nội
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-  maxZoom: 19,
-  attribution: 'Tiles &copy; Esri'
-}).addTo(map);
+  <!-- Thông báo Toast -->
+  <div id="toast-container" aria-live="polite"></div>
 
-    let layerGroup = L.layerGroup().addTo(map);
-
-    // Chống XSS: thoát ký tự HTML trước khi chèn dữ liệu người dùng nhập vào popup
-    function escapeHtml(str) {
-      return String(str ?? '').replace(/[&<>"']/g, c => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      })[c]);
-    }
-
-    async function loadAll() {
-  layerGroup.clearLayers();
-  try {
-    const res = await fetch('/api/reports');
-    const geojson = await res.json();
-
-    L.geoJSON(geojson, {
-      // Vẽ điểm dưới dạng hình tròn màu đỏ cam
-      pointToLayer: (feature, latlng) => {
-        return L.circleMarker(latlng, {
-          radius: 8,
-          fillColor: "#ff4400",
-          color: "#ffffff",
-          weight: 2,
-          opacity: 1,
-          fillOpacity: 0.9
-        });
-      },
-      onEachFeature: (feature, layer) => {
-        layer.bindPopup(`
-          <b style="font-size: 14px; color: #d32f2f;">${escapeHtml(feature.properties.title)}</b><br>
-          <p style="margin: 5px 0 0 0;">${escapeHtml(feature.properties.description || 'Không có mô tả')}</p>
-          <small>${escapeHtml(feature.properties.ward || '')}</small>
-        `);
-      }
-    }).addTo(layerGroup);
-  } catch (err) {
-    console.error("Lỗi tải dữ liệu:", err);
-  }
-}
-
-    map.on('click', async (e) => {
-      const { lat, lng } = e.latlng;
-      const title = prompt("Nhập tiêu đề sự cố (ví dụ: Tắc đường, Ngập nước):");
-      if (!title) return;
-      const description = prompt("Nhập chi tiết mô tả:");
-
-      const res = await fetch('/api/reports', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, description, lat, lng })
-      });
-      const result = await res.json();
-      if (!res.ok) return alert("Lỗi: " + result.error);
-
-      alert("Thêm mốc thành công!");
-      loadAll();
-    });
-
-    loadAll();
-  </script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
